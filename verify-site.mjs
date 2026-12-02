@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 const target = process.argv[2] ?? 'http://127.0.0.1:4173/';
-const origin = new URL(target).origin;
-assert.equal(origin, 'http://127.0.0.1:4173', 'Only run against isolated local preview');
+const preview = new URL(target);
+const origin = preview.origin;
+assert.equal(target, `${origin}/`, 'Use the loopback preview root');
+assert.equal(preview.protocol, 'http:');
+assert.equal(preview.hostname, '127.0.0.1', 'Only run against isolated local preview');
 const browser = await chromium.launch({headless:true});
-const errors = [], analytics = [];
+const errors = [], analytics = [], unexpectedExternalRequests = [];
 const submissions = [];
 let respondToSubmission = route => route.abort();
 async function prepare(options = {}, context) {
@@ -28,8 +31,8 @@ async function prepare(options = {}, context) {
             analytics.push(url.searchParams.get('p'));
             return route.fulfill({status: 204});
         }
-        assert.notEqual(url.hostname, 'gc.zgo.at', 'Third-party JavaScript must not load');
-        return route.fulfill({status:200,contentType:'text/css',body:''});
+        unexpectedExternalRequests.push(url.hostname);
+        return route.abort();
     });
     return page;
 }
@@ -57,6 +60,14 @@ try {
         }
     });
     await ready(page);
+    const served = await page.request.get(origin);
+    assert.match(served.headers()['content-security-policy'], /frame-ancestors 'none'/);
+    assert.equal(served.headers()['x-content-type-options'], 'nosniff');
+    const font = await page.request.head(`${origin}/fonts/lora-normal-400-500-latin.woff2`);
+    assert.equal(font.status(), 200);
+    assert.equal(font.headers()['content-type'], 'font/woff2');
+    const typeface = await page.evaluate(async () => (await document.fonts.load('400 16px Lora')).map(face => face.status));
+    assert.ok(typeface.includes('loaded'), 'Browser should load the locally published Lora font');
     assert.equal(await page.evaluate(() => localStorage.getItem('adminToken')),null);
     assert.equal(await page.locator('#admin-token-input').count(),0);
     assert.equal(await page.locator('#cookie-banner').isVisible(),true);
@@ -328,6 +339,7 @@ try {
     assert.equal(submissions.length, 4);
     assert.equal(await writer.locator('.gallery-entry').count(), gallery);
     await writer.close();
+    assert.deepEqual(unexpectedExternalRequests, []);
     assert.deepEqual(errors,[]);
     console.log('Browser regression passed; no external requests forwarded.');
 } finally {await browser.close();}

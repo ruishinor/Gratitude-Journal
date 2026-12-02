@@ -1,21 +1,41 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { siteFiles } from './scripts/site-files.mjs';
+
 const host = '127.0.0.1';
 const port = Number(process.env.PORT ?? '4173');
-const files = new Map([
-    ['/', ['index.html','text/html; charset=utf-8']],
-    ['/index.html', ['index.html','text/html; charset=utf-8']],
-    ['/styles.css', ['styles.css','text/css; charset=utf-8']],
-    ['/app.js', ['app.js','application/javascript; charset=utf-8']]
-]);
-const server = createServer(async (req, res) => {
-    if (!['GET','HEAD'].includes(req.method)) { res.writeHead(405, {Allow:'GET, HEAD'}).end(); return; }
-    const file = files.get(new URL(req.url ?? '/', 'http://localhost').pathname);
-    if (!file) { res.writeHead(404).end('Not Found'); return; }
+const siteRoot = new URL(process.argv.includes('--dist') ? './dist/' : './', import.meta.url);
+const config = JSON.parse(await readFile(new URL('vercel.json', import.meta.url), 'utf8'));
+const headers = Object.fromEntries(config.headers.find(rule => rule.source === '/(.*)').headers
+    .map(({key, value}) => [key, value]));
+
+const server = createServer(async (request, response) => {
+    if (!['GET', 'HEAD'].includes(request.method)) {
+        response.writeHead(405, {...headers, Allow: 'GET, HEAD'}).end();
+        return;
+    }
+
+    let pathname;
     try {
-        const content = await readFile(new URL(file[0], import.meta.url));
-        res.writeHead(200, {'Content-Type':file[1], 'X-Content-Type-Options':'nosniff'});
-        res.end(req.method === 'HEAD' ? undefined : content);
-    } catch { res.writeHead(500).end('Unable to read site file'); }
+        pathname = new URL(request.url, 'http://localhost').pathname;
+    } catch {
+        response.writeHead(400, headers).end('Invalid URL');
+        return;
+    }
+    const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+    const contentType = siteFiles.get(file);
+    if (!contentType) {
+        response.writeHead(404, headers).end('Not found');
+        return;
+    }
+
+    try {
+        const content = await readFile(new URL(file, siteRoot));
+        response.writeHead(200, {...headers, 'Content-Type': contentType});
+        response.end(request.method === 'HEAD' ? undefined : content);
+    } catch {
+        response.writeHead(500, headers).end('Unable to read site file');
+    }
 });
-server.listen(port,host,()=>console.log('Preview server running at http://' + host + ':' + port + '/'));
+
+server.listen(port, host, () => console.log(`Preview server running at http://${host}:${server.address().port}/`));
