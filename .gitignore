@@ -16,3 +16,5 @@ gratitude-web/
 # OS files
 .DS_Store
 Thumbs.db
+
+dist/
