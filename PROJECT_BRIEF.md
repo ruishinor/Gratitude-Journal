@@ -18,7 +18,7 @@ The platform exists to:
 
 ### Prompt System
 - Displays curated gratitude prompts to users
-- Allows users to get new random prompts
+- Allows users to get another prompt without an immediate repeat
 - Each prompt is designed to shift focus toward positive aspects of life
 
 ### Reflection Submission
@@ -32,7 +32,7 @@ The platform exists to:
 - Shows others' gratitude reflections in a curated format
 
 ### Feedback Mechanism
-- Anonymous feedback form for users to share their experience
+- Optional feedback form that does not ask for an email address
 - Captures user sentiment about the platform
 - Helps improve the service based on user input
 
@@ -45,7 +45,7 @@ The platform exists to:
 ### Utility Features
 - Share functionality allowing users to spread awareness
 - Support link for those who wish to contribute financially
-- Statistics tracking (visitor count, prompts shown)
+- A local prompt count and optional aggregate site statistics
 - Year display for copyright purposes
 
 ## Target Audience
@@ -61,7 +61,7 @@ The 90 prompts in the collection are sourced from "The Complete Gratitude Workbo
 
 ## Business Context
 
-The website is published by Holf Services under the RuishiNOR brand. It offers a free service to users while providing an option for supporters to contribute financially through a support link.
+The website is a Holf Services project under the RuishiNOR brand. It offers a free service to users while providing an option for supporters to contribute financially through a support link.
 
 ## Goals
 
