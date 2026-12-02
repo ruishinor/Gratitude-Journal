@@ -5,7 +5,8 @@ const origin = new URL(target).origin;
 assert.equal(origin, 'http://127.0.0.1:4173', 'Only run against isolated local preview');
 const browser = await chromium.launch({headless:true});
 const errors = [], external = [];
-let submits = 0;
+const submissions = [];
+let respondToSubmission = route => route.abort();
 async function prepare(options = {}) {
     const page = await browser.newPage({viewport:{width:1440,height:1080},colorScheme:'light',...options});
     page.on('pageerror', error => errors.push(error.message));
@@ -13,7 +14,11 @@ async function prepare(options = {}) {
         const url = new URL(route.request().url());
         if (url.origin === origin) return route.continue();
         external.push(url.hostname);
-        if (url.hostname === 'formspree.io') { submits++; return route.fulfill({status:200,body:'Synthetic acknowledgement'}); }
+        if (url.hostname === 'formspree.io') {
+            assert.equal(route.request().method(), 'POST');
+            submissions.push({ url, body: route.request().postData() });
+            return respondToSubmission(route);
+        }
         if (url.hostname === 'gc.zgo.at') return route.fulfill({contentType:'application/javascript',body:'window.goatcounter = {count() {}};'});
         return route.fulfill({status:200,contentType:'text/css',body:''});
     });
@@ -132,7 +137,74 @@ try {
     await nextPrompt(blocked);
     assert.equal(await blocked.locator('#cookie-banner').isVisible(),false);
     await blocked.close();
-    assert.equal(submits,0,'Unexpected submission during tests');
+    assert.equal(submissions.length, 0, 'Opening and editing forms must not send data');
+
+    const writer = await prepare({viewport: {width: 390, height: 844}});
+    await ready(writer);
+    await writer.locator('#cookie-decline-btn').click();
+    await writer.locator('#reflect-button').click();
+    const reflection = writer.locator('#reflection-text');
+    const sendReflection = writer.getByRole('button', {name: 'Submit Reflection'});
+    const reflectionStatus = writer.locator('#reflection-status');
+    await reflection.fill('   ');
+    await sendReflection.click();
+    assert.equal(await reflectionStatus.textContent(), 'Write a reflection before sending.');
+    await reflection.evaluate(field => { field.value = 'a'.repeat(2001); });
+    await sendReflection.click();
+    assert.match(await reflectionStatus.textContent(), /2000 characters/);
+    await reflection.fill('Synthetic contact: example@example.org');
+    writer.once('dialog', dialog => dialog.dismiss());
+    await sendReflection.click();
+    assert.equal(submissions.length, 0);
+
+    await reflection.fill(draft);
+    const locked = await writer.locator('#hidden-prompt-input').inputValue();
+    await sendReflection.click();
+    await reflectionStatus.filter({hasText: 'We couldn’t confirm'}).waitFor();
+    assert.equal(await reflection.inputValue(), draft);
+    assert.equal(submissions[0].url.pathname, '/f/xdaloqzj');
+    assert.ok(submissions[0].body.includes(draft));
+    assert.ok(submissions[0].body.includes(locked));
+    await close(writer, 'reflectOverlay');
+    await nextPrompt(writer);
+    await writer.locator('#reflect-button').click();
+    assert.equal(await writer.locator('#hidden-prompt-input').inputValue(), locked);
+
+    let acknowledge;
+    const pending = new Promise(resolve => { acknowledge = resolve; });
+    respondToSubmission = async route => {
+        await pending;
+        await route.fulfill({json: {next: 'https://formspree.io/thanks'}});
+    };
+    await sendReflection.click();
+    assert.equal(await reflectionStatus.textContent(), 'Sending…');
+    assert.equal(await reflection.evaluate(field => field.readOnly), true);
+    await sendReflection.press('Enter');
+    acknowledge();
+    await reflectionStatus.filter({hasText: 'Your reflection was sent for review.'}).waitFor();
+    assert.equal(await reflection.inputValue(), '');
+    assert.equal(submissions.length, 2, 'Only one request may be pending per form');
+    await close(writer, 'reflectOverlay');
+
+    await writer.getByRole('button', {name: 'Give Feedback'}).click();
+    const sendFeedback = writer.getByRole('button', {name: 'Send Feedback'});
+    const feedbackStatus = writer.locator('#feedback-status');
+    await sendFeedback.click();
+    assert.match(await feedbackStatus.textContent(), /Choose an answer/);
+    assert.equal(submissions.length, 2);
+    await writer.locator('#experience-select').selectOption({index: 1});
+    respondToSubmission = route => route.fulfill({status: 422, json: {ok: false}});
+    await sendFeedback.click();
+    await feedbackStatus.filter({hasText: 'We couldn’t confirm'}).waitFor();
+    assert.equal(await writer.locator('#experience-select').inputValue(), 'Positive: Good');
+    assert.equal(submissions[2].url.pathname, '/f/mqedazqy');
+    respondToSubmission = route => route.fulfill({json: {ok: true}});
+    await sendFeedback.click();
+    await feedbackStatus.filter({hasText: 'Your feedback was sent. Thank you.'}).waitFor();
+    assert.equal(await writer.locator('#experience-select').inputValue(), '');
+    assert.equal(submissions.length, 4);
+    assert.equal(await writer.locator('.gallery-entry').count(), gallery);
+    await writer.close();
     assert.deepEqual(errors,[]);
     console.log('Browser regression passed; no external requests forwarded.');
 } finally {await browser.close();}
