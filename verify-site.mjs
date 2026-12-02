@@ -165,6 +165,44 @@ try {
     await blocked.close();
     assert.equal(submissions.length, 0, 'Opening and editing forms must not send data');
 
+    const compact = await prepare({viewport: {width: 320, height: 568}, hasTouch: true, isMobile: true, reducedMotion: 'reduce'});
+    await ready(compact);
+    assert.equal(await compact.locator('#cookie-banner p').evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= window.innerHeight;
+    }), true);
+    assert.equal(await compact.evaluate(() => document.documentElement.scrollWidth), 320);
+    await compact.locator('#cookie-settings-trigger').tap();
+    await close(compact, 'settingsOverlay');
+    assert.equal(await compact.locator('#cookie-settings-trigger').evaluate(element => element === document.activeElement), true);
+    await compact.locator('#cookie-decline-btn').tap();
+    assert.equal(await compact.locator('#reflect-button').evaluate(element => element === document.activeElement), true);
+    await compact.evaluate(() => { Math.random = () => 0; });
+    const rotate = compact.locator('#new-prompt-button');
+    await rotate.focus();
+    for (let i = 0; i < 5; i++) {
+        const previous = await compact.locator('#prompt-display').textContent();
+        await compact.keyboard.press('Enter');
+        assert.notEqual(await compact.locator('#prompt-display').textContent(), previous);
+        assert.equal(await rotate.evaluate(element => element === document.activeElement), true);
+    }
+    assert.equal(await compact.locator('#prompt-display').evaluate(element => element.getAnimations().length), 0);
+    await compact.locator('#reflect-button').tap();
+    await compact.locator('#reflection-text').fill(draft);
+    const leave = compact.waitForEvent('dialog', {timeout: 5000}).then(async dialog => {
+        assert.equal(dialog.type(), 'beforeunload');
+        await dialog.dismiss();
+    });
+    await compact.evaluate(() => { setTimeout(() => window.location.reload(), 0); });
+    await leave;
+    assert.equal(await compact.locator('#reflection-text').inputValue(), draft);
+    compact.once('dialog', dialog => dialog.accept());
+    await compact.getByRole('button', {name: 'Discard draft'}).tap();
+    assert.equal(await compact.locator('#reflection-text').inputValue(), '');
+    await compact.reload();
+    assert.equal(await compact.locator('#reflection-text').inputValue(), '');
+    await compact.close();
+
     const writer = await prepare({viewport: {width: 390, height: 844}});
     await ready(writer);
     await writer.locator('#cookie-decline-btn').click();

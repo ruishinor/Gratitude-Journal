@@ -156,7 +156,7 @@ let activeOverlay = null;
 let previousFocus = null;
 let historyClosePending = false;
 let promptsViewed = Number.parseInt(storage.get("promptsViewed", "0"), 10) || 0;
-let promptChangeTimer = 0;
+let promptFade;
 let analyticsRequests = null;
 let analyticsPageCounted = false;
 
@@ -202,7 +202,8 @@ function init() {
     setupSubmissions();
     storage.remove("adminToken");
     dom.year.textContent = String(new Date().getFullYear());
-    getRandomPrompt(restoreOverlayState);
+    getRandomPrompt();
+    restoreOverlayState();
 }
 
 function bindEvents() {
@@ -210,7 +211,7 @@ function bindEvents() {
     dom.themeToggle.addEventListener("click", toggleTheme);
     dom.reflectionText.addEventListener("input", updateReflectionCount);
     dom.startNewReflection.addEventListener("click", () => {
-        if (!window.confirm("Discard this unfinished reflection and write about the current prompt?")) return;
+        if (!window.confirm("Discard this unfinished reflection?")) return;
         dom.reflectionText.value = "";
         document.getElementById("reflection-status").textContent = "";
         syncPromptState();
@@ -240,8 +241,12 @@ function bindEvents() {
 
     const checkbox = document.getElementById("cookie-consent-checkbox");
     checkbox.addEventListener("change", () => setAnalyticsConsent(checkbox.checked));
-    dom.cookieAcceptBtn.addEventListener("click", () => setAnalyticsConsent(true));
-    dom.cookieDeclineBtn.addEventListener("click", () => setAnalyticsConsent(false));
+    for (const [button, consent] of [[dom.cookieAcceptBtn, true], [dom.cookieDeclineBtn, false]]) {
+        button.addEventListener("click", () => {
+            setAnalyticsConsent(consent);
+            dom.reflectButton.focus({ preventScroll: true });
+        });
+    }
     window.addEventListener("storage", (event) => {
         if (event.key === "cookieConsent" || event.key === null) {
             syncAnalyticsState();
@@ -251,10 +256,6 @@ function bindEvents() {
 
     if (dom.cookieSettingsTrigger) {
         dom.cookieSettingsTrigger.addEventListener("click", () => {
-            if (dom.cookieBanner) {
-                dom.cookieBanner.hidden = true;
-                dom.cookieBanner.classList.remove("is-visible");
-            }
             openOverlay("settingsOverlay", { opener: dom.cookieSettingsTrigger });
         });
     }
@@ -332,39 +333,23 @@ function getFocusableElements(container) {
 }
 
 function choosePromptIndex() {
-    if (prompts.length <= 1) {
-        return 0;
-    }
-
-    let nextIndex = lastPromptIndex;
-
-    while (nextIndex === lastPromptIndex) {
-        nextIndex = Math.floor(Math.random() * prompts.length);
-    }
-
-    return nextIndex;
+    if (prompts.length === 1) return 0;
+    if (lastPromptIndex < 0) return Math.floor(Math.random() * prompts.length);
+    const index = Math.floor(Math.random() * (prompts.length - 1));
+    return index < lastPromptIndex ? index : index + 1;
 }
 
-function getRandomPrompt(onReady) {
-    const nextIndex = choosePromptIndex();
-    lastPromptIndex = nextIndex;
-    const nextPromptText = prompts[nextIndex];
-
-    window.clearTimeout(promptChangeTimer);
-    dom.promptDisplay.classList.add("is-fading");
-    dom.newPromptButton.disabled = true;
-    dom.reflectButton.disabled = true;
-
-    promptChangeTimer = window.setTimeout(() => {
-        currentPromptText = nextPromptText;
-        dom.promptDisplay.textContent = currentPromptText;
-        dom.promptDisplay.classList.remove("is-fading");
-        dom.reflectButton.disabled = false;
-        dom.newPromptButton.disabled = false;
-        incrementPromptCount();
-        updateReflectionCount();
-        if (typeof onReady === "function") onReady();
-    }, 180);
+function getRandomPrompt() {
+    lastPromptIndex = choosePromptIndex();
+    currentPromptText = prompts[lastPromptIndex];
+    dom.promptDisplay.textContent = currentPromptText;
+    dom.reflectButton.disabled = false;
+    promptFade?.cancel();
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        promptFade = dom.promptDisplay.animate([{ opacity: 0.65 }, { opacity: 1 }], 180);
+    }
+    incrementPromptCount();
+    updateReflectionCount();
 }
 
 function syncPromptState() {
@@ -521,9 +506,25 @@ function updatePromptCount() {
 function updateReflectionCount() {
     const currentLength = dom.reflectionText.value.length;
     dom.reflectionCount.textContent = `${currentLength} / 2000`;
-    const earlierDraft = Boolean(dom.reflectionText.value.trim()) && dom.hiddenPromptInput.value !== currentPromptText;
+    const hasDraft = Boolean(dom.reflectionText.value.trim());
+    const earlierDraft = hasDraft && dom.hiddenPromptInput.value !== currentPromptText;
     dom.reflectButton.textContent = earlierDraft ? "Resume reflection" : "Reflect on this";
-    dom.startNewReflection.hidden = !earlierDraft;
+    dom.startNewReflection.hidden = !hasDraft;
+    dom.startNewReflection.textContent = earlierDraft ? "Start a new reflection" : "Discard draft";
+    updateLeaveWarning();
+}
+
+function warnBeforeLeaving(event) {
+    event.preventDefault();
+    event.returnValue = true;
+}
+
+function updateLeaveWarning() {
+    const feedback = document.getElementById("feedback-form");
+    const hasDraft = dom.reflectionText.value.trim() ||
+        [...feedback.querySelectorAll("textarea, select")].some(field => field.value.trim());
+    if (hasDraft) window.addEventListener("beforeunload", warnBeforeLeaving);
+    else window.removeEventListener("beforeunload", warnBeforeLeaving);
 }
 
 function initTheme() {
@@ -596,17 +597,7 @@ function countAnalytics(path, title, event) {
 }
 
 function checkCookieConsent() {
-    if (!dom.cookieBanner) {
-        return;
-    }
-    const consentStored = storage.get("cookieConsent", null);
-    if (consentStored === null) {
-        dom.cookieBanner.hidden = false;
-        dom.cookieBanner.classList.add("is-visible");
-    } else {
-        dom.cookieBanner.classList.remove("is-visible");
-        dom.cookieBanner.hidden = true;
-    }
+    dom.cookieBanner.hidden = storage.get("cookieConsent", null) !== null;
 }
 
 function exportUserData() {
@@ -706,6 +697,7 @@ function setupSubmissions() {
 
         form.addEventListener("input", () => {
             if (!sending) status.textContent = "";
+            if (!isReflection) updateLeaveWarning();
         });
         form.addEventListener("submit", async (event) => {
             event.preventDefault();
@@ -761,7 +753,7 @@ function setupSubmissions() {
                 if (isReflection) {
                     syncPromptState();
                     updateReflectionCount();
-                }
+                } else updateLeaveWarning();
                 status.textContent = isReflection ? "Your reflection was sent for review." : "Your feedback was sent. Thank you.";
             } catch {
                 status.textContent = "We couldn’t confirm it was sent. Your writing is still here. If you try again, it may be sent twice.";

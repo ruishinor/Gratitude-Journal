@@ -7,6 +7,7 @@
     --accent-color: #4b5a4e; /* Sage green darkened for WCAG accessibility */
     --accent-strong: #36493d; /* Forest green darkened for text contrast */
     --border-color: rgba(92, 82, 70, 0.16);
+    --input-border-color: #82766b;
     --shadow-color: rgba(63, 48, 36, 0.14);
     --overlay-bg: rgba(251, 246, 239, 0.94);
     --focus-ring: 0 0 0 3px rgba(75, 90, 78, 0.25);
@@ -21,6 +22,7 @@
     --accent-color: #a7bfab;
     --accent-strong: #d7e5d8;
     --border-color: rgba(242, 233, 224, 0.12);
+    --input-border-color: #90847a;
     --shadow-color: rgba(0, 0, 0, 0.36);
     --overlay-bg: rgba(23, 22, 20, 0.94);
     --focus-ring: 0 0 0 3px rgba(167, 191, 171, 0.24);
@@ -108,8 +110,8 @@ a {
 }
 
 :focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
 }
 
 [hidden] {
@@ -188,12 +190,6 @@ a {
     line-height: 1.16;
     font-weight: 400;
     text-wrap: balance;
-    transition: opacity 0.24s ease, transform 0.24s ease;
-}
-
-.prompt-display.is-fading {
-    opacity: 0.18;
-    transform: translateY(0.35rem);
 }
 
 .supporting-copy {
@@ -443,11 +439,10 @@ a {
 }
 
 textarea,
-select,
-input[type="password"] {
+select {
     width: 100%;
     border-radius: 1rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--input-border-color);
     background: transparent;
     color: var(--text-color);
 }
@@ -460,17 +455,10 @@ textarea {
     line-height: 1.7;
 }
 
-select,
-input[type="password"] {
+select {
     min-height: 3.3rem;
     padding: 0.9rem 1rem;
     font-size: 1rem;
-}
-
-input[type="password"]:focus {
-    outline: none;
-    border-color: var(--accent-color);
-    box-shadow: var(--focus-ring);
 }
 
 #feedback-text {
@@ -640,6 +628,13 @@ select option {
 
     .btn {
         width: 100%;
+    }
+
+    .top-nav button,
+    .overlay-close-btn,
+    .footer-link,
+    .share-button {
+        min-height: 2.75rem;
     }
 
     .overlay {
@@ -926,33 +921,19 @@ select option {
 
 /* Cookie Banner */
 .cookie-banner {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    z-index: 25;
+    width: min(48rem, calc(100% - 2rem));
     background: var(--bg-elevated);
-    border-top: 1px solid var(--border-color);
-    box-shadow: 0 -8px 24px var(--shadow-color);
-    padding: 1.25rem 2rem;
-    transition: transform 0.3s ease, opacity 0.3s ease;
-    transform: translateY(100%);
-    opacity: 0;
-}
-
-.cookie-banner.is-visible {
-    transform: translateY(0);
-    opacity: 1;
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    padding: 0.85rem 1rem;
 }
 
 .cookie-banner-content {
-    width: min(72rem, 100%);
-    margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1.5rem;
+    gap: 0.8rem;
 }
 
 .cookie-banner p {
@@ -961,7 +942,7 @@ select option {
     font-size: 0.88rem;
     line-height: 1.5;
     color: var(--muted-color);
-    flex: 1 1 35rem;
+    flex: 1 1 17rem;
 }
 
 .cookie-settings-link {
@@ -991,8 +972,9 @@ select option {
 }
 
 .cookie-banner-buttons .btn {
-    min-width: 11rem;
-    padding: 0.75rem 1.25rem;
+    min-height: 2.75rem;
+    width: auto;
+    padding: 0.6rem 0.85rem;
     font-size: 0.72rem;
 }
 
@@ -1026,21 +1008,6 @@ select option {
 
 [data-theme="dark"] .btn-cookie-accept {
     color: #171614 !important;
-}
-
-@media (max-width: 60rem) {
-    .cookie-banner {
-        padding: 1.25rem 1.25rem;
-    }
-    .cookie-banner-content {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1rem;
-    }
-    .cookie-banner-buttons {
-        width: 100%;
-        justify-content: flex-end;
-    }
 }
 
 /* GDPR Request Container */
