@@ -208,7 +208,39 @@
             
             <section class="settings-section">
                 <h2 id="settings-title" class="settings-title">Settings & Privacy</h2>
-                <p>Manage your preferences, view legal documentation, and control your data.</p>
+            </section>
+
+            <section class="settings-section">
+                <h3>Optional site statistics</h3>
+                <div class="toggle-container">
+                    <label class="toggle-label" for="cookie-consent-checkbox">
+                        <input type="checkbox" id="cookie-consent-checkbox">
+                        <span class="toggle-text">Enable optional site statistics (GoatCounter)</span>
+                    </label>
+                </div>
+                <p class="privacy-note">
+                    If enabled, we send page visits and prompt counts to GoatCounter. Requests include ordinary connection details such as your IP address. Turn this off here to stop future statistics from this browser.
+                </p>
+                <p class="form-status" id="analytics-status" role="status"></p>
+            </section>
+
+            <section class="settings-section">
+                <h3>Local data and submitted notes</h3>
+                <div class="button-group-settings">
+                    <button type="button" class="btn btn-secondary" id="export-data-btn">Export local settings</button>
+                    <button type="button" class="btn btn-danger" id="delete-data-btn">Clear local settings</button>
+                </div>
+                <p class="form-status" id="local-data-status" role="status"></p>
+                <p class="privacy-note">
+                    The browser saves preferences and a prompt count when storage is available. Drafts can be lost when you reload or leave. These controls do not delete submissions or analytics held by other services.
+                </p>
+                <div class="delete-request-container">
+                    <h4>Ask us to remove a note</h4>
+                    <p class="privacy-note">
+                        If you want us to remove a submitted note, email Holf Services. Share the approximate date, the prompt, or a short excerpt to help us find it. Leave out sensitive details.
+                    </p>
+                    <a href="mailto:info@holf.services?subject=Gratitude%20Journal%20note%20removal" class="contact-link">Email a removal request</a>
+                </div>
             </section>
 
             <section class="settings-section">
@@ -271,39 +303,6 @@
                             ><em>RuishiNOR</em></a> brand.
                         </p>
                     </details>
-                </div>
-            </section>
-
-            <section class="settings-section">
-                <h3>Cookie & Tracking Preferences</h3>
-                <div class="toggle-container">
-                    <label class="toggle-label" for="cookie-consent-checkbox">
-                        <input type="checkbox" id="cookie-consent-checkbox">
-                        <span class="toggle-text">Enable optional site statistics (GoatCounter)</span>
-                    </label>
-                </div>
-                <p class="privacy-note">
-                    If enabled, we send page visits and prompt counts to GoatCounter. Requests include ordinary connection details such as your IP address. Turn this off here to stop future statistics from this browser.
-                </p>
-                <p class="form-status" id="analytics-status" role="status"></p>
-            </section>
-
-            <section class="settings-section">
-                <h3>Local data and submitted notes</h3>
-                <div class="button-group-settings">
-                    <button type="button" class="btn btn-secondary" id="export-data-btn">Export local settings</button>
-                    <button type="button" class="btn btn-danger" id="delete-data-btn">Clear local settings</button>
-                </div>
-                <p class="form-status" id="local-data-status" role="status"></p>
-                <p class="privacy-note">
-                    The browser saves preferences and a prompt count when storage is available. Drafts can be lost when you reload or leave. These controls do not delete submissions or analytics held by other services.
-                </p>
-                <div class="delete-request-container">
-                    <h4>Ask us to remove a note</h4>
-                    <p class="privacy-note">
-                        If you want us to remove a submitted note, email Holf Services. Share the approximate date, the prompt, or a short excerpt to help us find it. Leave out sensitive details.
-                    </p>
-                    <a href="mailto:info@holf.services?subject=Gratitude%20Journal%20note%20removal" class="contact-link">Email a removal request</a>
                 </div>
             </section>
 

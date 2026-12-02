@@ -457,10 +457,10 @@ function renderGallery() {
 }
 
 function socialShare(platform) {
-    const pageUrl = window.location.href;
+    const pageUrl = window.location.origin + window.location.pathname;
     const encodedUrl = encodeURIComponent(pageUrl);
     const encodedText = encodeURIComponent(
-        `I found this digital space for gratitude. Today's prompt: "${currentPromptText}"`
+        `I found this digital space for gratitude. Here’s a prompt: "${currentPromptText}"`
     );
 
     const shareUrls = {
@@ -491,7 +491,7 @@ async function copyLink(pageUrl) {
         await navigator.clipboard.writeText(pageUrl);
         updateShareStatus("Link copied to clipboard.");
     } catch {
-        updateShareStatus("Copy failed. Please copy the address from your browser.");
+        updateShareStatus(`Copy failed. You can select and copy this link: ${pageUrl}`);
     }
 }
 
@@ -780,7 +780,8 @@ function setupSubmissions() {
                 } else updateLeaveWarning();
                 status.textContent = isReflection ? "Your reflection was sent for review." : "Your feedback was sent. Thank you.";
             } catch {
-                status.textContent = "We couldn’t confirm it was sent. Your writing is still here. If you try again, it may be sent twice.";
+                const retained = isReflection ? "Your writing is still here." : "Your answers are still here.";
+                status.textContent = `We couldn’t confirm it was sent. ${retained} If you try again, it may be sent twice.`;
             } finally {
                 sending = false;
                 submit.removeAttribute("aria-disabled");

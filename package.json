@@ -1,7 +1,7 @@
 {
-  "name": "website",
+  "name": "gratitude-journal",
   "version": "1.0.0",
-  "description": "Production-hardened static site for The Gratitude Journal",
+  "description": "Static site for The Gratitude Journal",
   "main": "app.js",
   "scripts": {
     "test": "node --test tests/*.test.mjs && npm run test:browser",
@@ -13,7 +13,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "playwright": "^1.59.1"

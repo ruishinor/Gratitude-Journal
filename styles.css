@@ -657,6 +657,7 @@ select option {
 .share-status {
     min-height: 1.3rem;
     margin: 0.85rem 0 0;
+    overflow-wrap: anywhere;
 }
 
 .stats-counter {
@@ -1060,6 +1061,7 @@ select option {
 }
 
 .cookie-banner-buttons .btn {
+    min-width: 0;
     min-height: 2.75rem;
     width: auto;
     padding: 0.6rem 0.85rem;

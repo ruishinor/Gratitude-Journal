@@ -338,6 +338,27 @@ try {
     assert.equal(await writer.locator('#experience-select').inputValue(), '');
     assert.equal(submissions.length, 4);
     assert.equal(await writer.locator('.gallery-entry').count(), gallery);
+    await close(writer, 'feedbackOverlay');
+    await writer.evaluate(() => {
+        history.replaceState(history.state, '', '/?synthetic=private#section');
+        Object.defineProperty(navigator, 'clipboard', {value: {
+            async writeText(link) { window.copiedLink = link; }
+        }});
+        window.open = (url, target, flags) => { window.sharedLink = {url, target, flags}; };
+    });
+    const shareStatus = writer.locator('#share-status');
+    await writer.getByRole('button', {name: 'Copy Link'}).click();
+    await shareStatus.filter({hasText: 'Link copied'}).waitFor();
+    assert.equal(await writer.evaluate(() => window.copiedLink), `${origin}/`);
+    await writer.getByRole('button', {name: 'X', exact: true}).click();
+    const share = await writer.evaluate(() => window.sharedLink);
+    assert.equal(new URL(share.url).searchParams.get('url'), `${origin}/`);
+    assert.equal(share.target, '_blank');
+    assert.equal(share.flags, 'noopener,noreferrer');
+    await writer.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Blocked'); }; });
+    await writer.getByRole('button', {name: 'Copy Link'}).click();
+    await shareStatus.filter({hasText: 'Copy failed'}).waitFor();
+    assert.equal(await shareStatus.textContent(), `Copy failed. You can select and copy this link: ${origin}/`);
     await writer.close();
     assert.deepEqual(unexpectedExternalRequests, []);
     assert.deepEqual(errors,[]);
