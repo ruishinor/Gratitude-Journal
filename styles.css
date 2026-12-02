@@ -657,6 +657,7 @@ select option {
 .share-status {
     min-height: 1.3rem;
     margin: 0.85rem 0 0;
+    overflow-wrap: anywhere;
 }
 
 .stats-counter {

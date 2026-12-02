@@ -358,6 +358,7 @@ try {
     await writer.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Blocked'); }; });
     await writer.getByRole('button', {name: 'Copy Link'}).click();
     await shareStatus.filter({hasText: 'Copy failed'}).waitFor();
+    assert.equal(await shareStatus.textContent(), `Copy failed. You can select and copy this link: ${origin}/`);
     await writer.close();
     assert.deepEqual(unexpectedExternalRequests, []);
     assert.deepEqual(errors,[]);

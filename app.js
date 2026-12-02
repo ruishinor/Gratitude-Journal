@@ -491,7 +491,7 @@ async function copyLink(pageUrl) {
         await navigator.clipboard.writeText(pageUrl);
         updateShareStatus("Link copied to clipboard.");
     } catch {
-        updateShareStatus("Copy failed. Please copy the address from your browser.");
+        updateShareStatus(`Copy failed. You can select and copy this link: ${pageUrl}`);
     }
 }
 
