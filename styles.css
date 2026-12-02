@@ -869,6 +869,12 @@ select option {
     color: #ef5350;
 }
 
+.overlay .crash-banner {
+    position: static;
+    border-radius: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
 .crash-banner strong {
     font-size: 1.05rem;
     font-weight: 600;
@@ -882,6 +888,7 @@ select option {
 
 .crash-buttons {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.85rem;
     margin-top: 0.3rem;
 }
@@ -908,15 +915,6 @@ select option {
 [data-theme="dark"] .crash-buttons button:hover,
 [data-theme="dark"] .crash-buttons button:focus-visible {
     background: rgba(239, 83, 80, 0.12);
-}
-
-.admin-stats-display {
-    display: none;
-    margin-top: 1rem;
-}
-
-.admin-stats-display.is-visible {
-    display: block;
 }
 
 /* Cookie Banner */

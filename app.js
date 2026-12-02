@@ -126,7 +126,7 @@ const localKeys = ["theme", "promptsViewed", "cookieConsent", "adminToken"];
 const sessionValues = new Map();
 const storage = {
     get(key, fallback) {
-        if (sessionValues.has(key)) return sessionValues.get(key);
+        if (sessionValues.has(key)) return sessionValues.get(key) ?? fallback;
         try { return window.localStorage.getItem(key) ?? fallback; }
         catch { return fallback; }
     },
@@ -141,21 +141,22 @@ const storage = {
         }
     },
     remove(key) {
-        sessionValues.delete(key);
-        try { window.localStorage.removeItem(key); return true; }
-        catch { return false; }
+        try {
+            window.localStorage.removeItem(key);
+            sessionValues.delete(key);
+            return true;
+        } catch {
+            sessionValues.set(key, null);
+            return false;
+        }
     }
 };
-function clearJournalStorage() {
-    return localKeys.map(key => storage.remove(key)).every(Boolean);
-}
-
 let currentPromptText = "";
 let lastPromptIndex = -1;
 let activeOverlay = null;
 let previousFocus = null;
 let historyClosePending = false;
-let promptsViewed = Number.parseInt(storage.get("promptsViewed", "0"), 10) || 0;
+let promptsViewed = readPromptCount();
 let promptFade;
 let analyticsRequests = null;
 let analyticsPageCounted = false;
@@ -248,6 +249,11 @@ function bindEvents() {
         });
     }
     window.addEventListener("storage", (event) => {
+        if (event.key === "theme" || event.key === null) initTheme();
+        if (event.key === "promptsViewed" || event.key === null) {
+            promptsViewed = readPromptCount();
+            updatePromptCount();
+        }
         if (event.key === "cookieConsent" || event.key === null) {
             syncAnalyticsState();
             checkCookieConsent();
@@ -378,6 +384,7 @@ function openOverlay(id, options = {}) {
 
     activeOverlay = overlay;
     overlay.hidden = false;
+    placeCrashBanner();
     document.body.classList.add("overlay-open");
     dom.siteShell.classList.add("blurred");
     setBackgroundInert(true);
@@ -403,6 +410,7 @@ function closeAllOverlays(options = {}) {
     if (updateHistory && history.state?.overlay === id) history.replaceState(null, "");
     activeOverlay.hidden = true;
     activeOverlay = null;
+    placeCrashBanner();
     document.body.classList.remove("overlay-open");
     dom.siteShell.classList.remove("blurred");
     setBackgroundInert(false);
@@ -492,7 +500,8 @@ function updateShareStatus(message) {
 }
 
 function incrementPromptCount() {
-    promptsViewed += 1;
+    promptsViewed = readPromptCount();
+    if (promptsViewed < Number.MAX_SAFE_INTEGER) promptsViewed += 1;
     storage.set("promptsViewed", String(promptsViewed));
     updatePromptCount();
 
@@ -501,6 +510,12 @@ function incrementPromptCount() {
 
 function updatePromptCount() {
     dom.promptCount.textContent = promptsViewed.toLocaleString();
+    document.getElementById("prompt-count-label").textContent = promptsViewed === 1 ? "prompt opened on this device" : "prompts opened on this device";
+}
+
+function readPromptCount() {
+    const count = Number(storage.get("promptsViewed", "0"));
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0;
 }
 
 function updateReflectionCount() {
@@ -605,7 +620,7 @@ function exportUserData() {
         exportedAt: new Date().toISOString(),
         application: "The Gratitude Journal",
         theme: document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
-        promptsViewed: Number.parseInt(storage.get("promptsViewed", "0"), 10) || 0,
+        promptsViewed,
         cookieConsent: storage.get("cookieConsent", "false") === "true"
     };
 
@@ -620,31 +635,35 @@ function exportUserData() {
     a.click();
     
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function deleteUserData() {
-    if (!window.confirm("Clear this site's saved preferences and prompt count? This does not remove submitted notes.")) return;
-    if (!clearJournalStorage()) {
-        alert("Browser storage is unavailable. Saved preferences could not be confirmed as deleted.");
-        return;
-    }
-    alert("This site's saved preferences and prompt count were cleared. The page will reload.");
-    window.location.reload();
+    if (!window.confirm("Clear this site's saved settings and prompt count?")) return;
+    const cleared = resetLocalSettings();
+    document.getElementById("local-data-status").textContent = cleared
+        ? "Saved settings and prompt count cleared."
+        : "Settings were reset on this page. Some settings may still be saved in your browser.";
+}
+
+function resetLocalSettings() {
+    const failed = localKeys.filter(key => !storage.remove(key));
+    if (failed.includes("cookieConsent")) storage.set("cookieConsent", "false");
+    promptsViewed = 0;
+    updatePromptCount();
+    initTheme();
+    syncAnalyticsState();
+    checkCookieConsent();
+    document.getElementById("analytics-status").textContent = "";
+    return failed.length === 0;
 }
 
 function initCrashHandler() {
-    window.onerror = function (message, source, lineno, colno, error) {
-        showCrashUI(message || error?.message || "Unknown runtime error occurred");
-        return false;
-    };
-
-    window.onunhandledrejection = function (event) {
-        showCrashUI(event.reason?.message || "Unhandled Promise rejection");
-    };
+    window.addEventListener("error", showCrashUI);
+    window.addEventListener("unhandledrejection", showCrashUI);
 }
 
-function showCrashUI(errorText) {
+function showCrashUI() {
     if (document.getElementById("crash-banner")) {
         return;
     }
@@ -655,10 +674,10 @@ function showCrashUI(errorText) {
     banner.className = "crash-banner";
     
     const title = document.createElement("strong");
-    title.textContent = "An unexpected error occurred.";
+    title.textContent = "Something went wrong.";
     
     const details = document.createElement("p");
-    details.textContent = errorText;
+    details.textContent = "Copy any unfinished writing before reloading.";
     
     const buttonGroup = document.createElement("div");
     buttonGroup.className = "crash-buttons";
@@ -675,14 +694,19 @@ function showCrashUI(errorText) {
     resetBtn.textContent = "Reset saved preferences";
     resetBtn.addEventListener("click", () => {
         if (window.confirm("This will clear your local settings and reload. Proceed?")) {
-            if (clearJournalStorage()) window.location.reload();
-            else alert("Saved preferences could not be confirmed as deleted.");
+            const cleared = resetLocalSettings();
+            details.textContent = cleared ? "Saved settings were cleared. Copy any unfinished writing before reloading."
+                : "Some settings may still be saved in your browser. Copy any unfinished writing before reloading.";
         }
     });
 
     buttonGroup.append(reloadBtn, resetBtn);
     banner.append(title, details, buttonGroup);
-    document.body.prepend(banner);
+    placeCrashBanner(banner);
+}
+
+function placeCrashBanner(banner = document.getElementById("crash-banner")) {
+    if (banner) (activeOverlay?.querySelector(".overlay-content") ?? document.body).prepend(banner);
 }
 
 function setupSubmissions() {
