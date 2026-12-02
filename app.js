@@ -122,23 +122,28 @@ const galleryEntries = [
     }
 ];
 
+const localKeys = ["theme", "promptsViewed", "cookieConsent", "adminToken"];
+const sessionValues = new Map();
 const storage = {
     get(key, fallback) {
-        try {
-            const value = window.localStorage.getItem(key);
-            return value === null ? fallback : value;
-        } catch {
-            return fallback;
-        }
+        if (sessionValues.has(key)) return sessionValues.get(key);
+        try { return window.localStorage.getItem(key) ?? fallback; }
+        catch { return fallback; }
     },
     set(key, value) {
-        try {
-            window.localStorage.setItem(key, value);
-        } catch {
-            // Ignore storage failures in private browsing or blocked storage contexts.
-        }
+        sessionValues.set(key, value);
+        try { window.localStorage.setItem(key, value); return true; }
+        catch { return false; }
+    },
+    remove(key) {
+        sessionValues.delete(key);
+        try { window.localStorage.removeItem(key); return true; }
+        catch { return false; }
     }
 };
+function clearJournalStorage() {
+    return localKeys.map(key => storage.remove(key)).every(Boolean);
+}
 
 let currentPromptText = "";
 let lastPromptIndex = -1;
@@ -183,7 +188,7 @@ function init() {
     syncAnalyticsState();
     checkCookieConsent();
     setupFormSecurity();
-    initAdminStats();
+    storage.remove("adminToken");
     dom.year.textContent = String(new Date().getFullYear());
     getRandomPrompt();
 }
@@ -258,10 +263,6 @@ function bindEvents() {
         deleteBtn.addEventListener("click", deleteUserData);
     }
 
-    const fetchStatsBtn = document.getElementById("fetch-admin-stats-btn");
-    if (fetchStatsBtn) {
-        fetchStatsBtn.addEventListener("click", fetchAdminStats);
-    }
 
     document.addEventListener("keydown", handleGlobalKeydown);
 }
@@ -631,25 +632,12 @@ function exportUserData() {
 }
 
 function deleteUserData() {
-    const confirmed = window.confirm("Are you sure you want to delete all your local journaling data and settings? This action cannot be undone.");
-    if (!confirmed) {
+    if (!window.confirm("Clear this site's saved preferences and prompt count? This does not remove submitted notes.")) return;
+    if (!clearJournalStorage()) {
+        alert("Browser storage is unavailable. Saved preferences could not be confirmed as deleted.");
         return;
     }
-
-    try {
-        window.localStorage.clear();
-        window.sessionStorage.clear();
-    } catch (e) {
-        // Ignored
-    }
-
-    document.cookie.split(";").forEach((cookie) => {
-        const eqPos = cookie.indexOf("=");
-        const name = eqPos > -1 ? cookie.substr(0, eqPos) : cookie;
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
-    });
-
-    alert("Your local data has been successfully erased. The application will now reload.");
+    alert("This site's saved preferences and prompt count were cleared. The page will reload.");
     window.location.reload();
 }
 
@@ -692,11 +680,11 @@ function showCrashUI(errorText) {
     const resetBtn = document.createElement("button");
     resetBtn.type = "button";
     resetBtn.className = "btn btn-subtle btn-reset-local";
-    resetBtn.textContent = "Reset Local Storage";
+    resetBtn.textContent = "Reset saved preferences";
     resetBtn.addEventListener("click", () => {
         if (window.confirm("This will clear your local settings and reload. Proceed?")) {
-            localStorage.clear();
-            window.location.reload();
+            if (clearJournalStorage()) window.location.reload();
+            else alert("Saved preferences could not be confirmed as deleted.");
         }
     });
 
@@ -729,59 +717,4 @@ function setupFormSecurity() {
             }
         });
     });
-}
-
-function initAdminStats() {
-    const savedToken = storage.get("adminToken", "");
-    const tokenInput = document.getElementById("admin-token-input");
-    if (savedToken && tokenInput) {
-        tokenInput.value = savedToken;
-        fetchAdminStats();
-    }
-}
-
-function fetchAdminStats() {
-    const tokenInput = document.getElementById("admin-token-input");
-    const statsDisplay = document.getElementById("admin-stats-display");
-    const countDisplay = document.getElementById("admin-visitor-count");
-    
-    if (!tokenInput || !statsDisplay || !countDisplay) {
-        return;
-    }
-
-    const token = tokenInput.value.trim();
-    if (!token) {
-        alert("Please enter a GoatCounter API token first.");
-        return;
-    }
-
-    statsDisplay.classList.add("is-visible");
-    countDisplay.textContent = "Fetching...";
-
-    fetch("https://ruishinor.goatcounter.com/api/v0/stats", {
-        headers: {
-            Authorization: `Bearer ${token}`
-        }
-    })
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-        })
-        .then((data) => {
-            let total = 0;
-            if (data.total) {
-                total = data.total;
-            } else if (data.stats) {
-                const totalCount = data.stats.reduce((sum, s) => sum + (s.count || 0), 0);
-                total = totalCount;
-            }
-            countDisplay.textContent = total.toLocaleString();
-            storage.set("adminToken", token);
-        })
-        .catch((err) => {
-            countDisplay.textContent = "Error loading stats";
-            console.error("Failed to fetch admin stats:", err);
-        });
 }

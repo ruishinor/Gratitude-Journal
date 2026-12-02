@@ -76,7 +76,7 @@
             <p class="overlay-label" id="reflect-title">Reflection</p>
             <p id="locked-prompt" class="locked-prompt"></p>
             <p class="privacy-note" id="reflection-help">
-                <strong>GDPR Notice:</strong> Share only what feels safe. Do not submit names, phone numbers, addresses, emails, or personal identifiers. Submissions are reviewed manually before publication.
+                Writing stays on this page until you submit. Submitting sends your reflection and prompt to Formspree for review and possible publication. Do not include identifying or sensitive details.
             </p>
 
             <form
@@ -124,7 +124,7 @@
 
             <section class="about-section">
                 <h2 id="feedback-title">Feedback</h2>
-                <p>Thank you for helping improve the space. This form is anonymous. <strong>GDPR Notice:</strong> Please do not include any personally identifiable information (PII) in your feedback.</p>
+                <p>Thank you for helping improve the space. Submitting sends your feedback to Formspree. Please do not include identifying or sensitive information.</p>
             </section>
 
             <form
@@ -270,22 +270,22 @@
                 <div class="toggle-container">
                     <label class="toggle-label" for="cookie-consent-checkbox">
                         <input type="checkbox" id="cookie-consent-checkbox">
-                        <span class="toggle-text">Enable anonymous site statistics (GoatCounter)</span>
+                        <span class="toggle-text">Enable optional site statistics (GoatCounter)</span>
                     </label>
                 </div>
                 <p class="privacy-note">
-                    If enabled, we load anonymous analytics from GoatCounter to understand aggregate visitor patterns. No personal data or IP addresses are persisted.
+                    If enabled, we load analytics from GoatCounter to understand aggregate visitor patterns. Analytics involves requests to GoatCounter. You can withdraw your choice here.
                 </p>
             </section>
 
             <section class="settings-section">
-                <h3>Data Management & Right to be Forgotten (GDPR)</h3>
+                <h3>Local data and submitted notes</h3>
                 <div class="button-group-settings">
-                    <button type="button" class="btn btn-secondary" id="export-data-btn">Export My Data (Art. 20)</button>
-                    <button type="button" class="btn btn-danger" id="delete-data-btn">Delete All My Data (Art. 17)</button>
+                    <button type="button" class="btn btn-secondary" id="export-data-btn">Export local settings</button>
+                    <button type="button" class="btn btn-danger" id="delete-data-btn">Clear local settings</button>
                 </div>
                 <p class="privacy-note">
-                    Your reflections and settings are stored locally. Use these options to export your usage statistics as a JSON file, or permanently erase all local storage.
+                    The browser saves preferences and a prompt count when storage is available. Unsubmitted writing is not saved after leaving the page. These controls do not delete submissions or analytics held by other services.
                 </p>
                 <div class="delete-request-container">
                     <h4>Request deletion of shared notes:</h4>
@@ -301,7 +301,7 @@
                 <div class="faq-accordion">
                     <details class="faq-item">
                         <summary>Where is my journaling data saved?</summary>
-                        <p>All your journaling prompts and writing remain 100% client-side. The app uses your browser's local storage to save your settings. We do not store your reflections on any server unless you explicitly submit them to the community notes.</p>
+                        <p>Writing remains on the open page until you submit or leave. If you submit, your text and prompt are sent to Formspree for review and possible publication. Browser storage is used for preferences and prompt count.</p>
                     </details>
                     <details class="faq-item">
                         <summary>How do I request deletion of a submitted note?</summary>
@@ -317,9 +317,9 @@
                         <summary>Privacy Policy</summary>
                         <div class="legal-scroll">
                             <h4>1. Data Minimization & Security</h4>
-                            <p>We process all journaling inputs client-side. We do not store or process personal identification data. Submission forms collect your text input anonymously using Formspree.</p>
+                            <p>The page does not save reflection drafts between visits. Submitted reflections and feedback are sent to Formspree; avoid including identifying or sensitive information. Contact Holf Services about submitted data.</p>
                             <h4>2. Cookies & Analytics</h4>
-                            <p>We do not use tracking cookies by default. GoatCounter analytics is disabled unless you opt-in above. We adhere to the EEA and Norwegian data privacy regulations.</p>
+                            <p>We do not use tracking cookies by default. GoatCounter analytics is disabled unless you opt-in above. External fonts are loaded from Google Fonts. Analytics and submission providers have their own data handling.</p>
                             <h4>3. Contact Information</h4>
                             <p>For any privacy requests or inquiries, email Holf Services at info@holf.services.</p>
                         </div>
@@ -336,21 +336,6 @@
                         </div>
                     </details>
                 </div>
-            </section>
-
-            <section class="settings-section">
-                <h3>Admin Statistics</h3>
-                <div class="stack-form">
-                    <label for="admin-token-input">GoatCounter API Token</label>
-                    <input type="password" id="admin-token-input" placeholder="Enter API token...">
-                    <button type="button" class="btn btn-secondary" id="fetch-admin-stats-btn">Fetch Live Stats</button>
-                </div>
-                <div id="admin-stats-display" class="admin-stats-display">
-                    <p>Total All-Time Visitors: <strong id="admin-visitor-count">—</strong></p>
-                </div>
-                <p class="privacy-note">
-                    Your token is stored locally in your browser and is never sent to any server other than GoatCounter.
-                </p>
             </section>
 
             <section class="settings-section support-contact">
@@ -408,7 +393,7 @@
     <div id="cookie-banner" class="cookie-banner" role="region" aria-label="Cookie consent banner" hidden>
         <div class="cookie-banner-content">
             <p>
-                We use anonymous analytics to understand site traffic. Choose your preference. You can change this anytime in <button type="button" class="btn-subtle cookie-settings-link" id="cookie-settings-trigger">Settings</button>.
+                We offer optional site analytics to understand site traffic. Choose your preference. You can change this anytime in <button type="button" class="btn-subtle cookie-settings-link" id="cookie-settings-trigger">Settings</button>.
             </p>
             <div class="cookie-banner-buttons">
                 <button type="button" class="btn btn-subtle btn-cookie-decline" id="cookie-decline-btn">Decline</button>
