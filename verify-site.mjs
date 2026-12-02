@@ -4,22 +4,31 @@ const target = process.argv[2] ?? 'http://127.0.0.1:4173/';
 const origin = new URL(target).origin;
 assert.equal(origin, 'http://127.0.0.1:4173', 'Only run against isolated local preview');
 const browser = await chromium.launch({headless:true});
-const errors = [], external = [];
+const errors = [], analytics = [];
 const submissions = [];
 let respondToSubmission = route => route.abort();
-async function prepare(options = {}) {
-    const page = await browser.newPage({viewport:{width:1440,height:1080},colorScheme:'light',...options});
+async function prepare(options = {}, context) {
+    const browserContext = context ?? await browser.newContext({viewport:{width:1440,height:1080},colorScheme:'light',...options});
+    const page = await browserContext.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.origin === origin) return route.continue();
-        external.push(url.hostname);
         if (url.hostname === 'formspree.io') {
             assert.equal(route.request().method(), 'POST');
             submissions.push({ url, body: route.request().postData() });
             return respondToSubmission(route);
         }
-        if (url.hostname === 'gc.zgo.at') return route.fulfill({contentType:'application/javascript',body:'window.goatcounter = {count() {}};'});
+        if (url.hostname === 'ruishinor.goatcounter.com') {
+            assert.equal(route.request().method(), 'GET');
+            assert.equal(url.pathname, '/count');
+            assert.deepEqual([...url.searchParams.keys()], ['p', 't', 'e']);
+            assert.equal(route.request().headers().referer, undefined);
+            assert.equal(route.request().headers().cookie, undefined);
+            analytics.push(url.searchParams.get('p'));
+            return route.fulfill({status: 204});
+        }
+        assert.notEqual(url.hostname, 'gc.zgo.at', 'Third-party JavaScript must not load');
         return route.fulfill({status:200,contentType:'text/css',body:''});
     });
     return page;
@@ -51,7 +60,7 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('adminToken')),null);
     assert.equal(await page.locator('#admin-token-input').count(),0);
     assert.equal(await page.locator('#cookie-banner').isVisible(),true);
-    assert.equal(external.includes('gc.zgo.at'),false);
+    assert.deepEqual(analytics, []);
     await page.locator('#cookie-decline-btn').click();
     await page.locator('#cookie-banner').waitFor({state:'hidden'});
     await page.locator('[data-overlay-trigger="settingsOverlay"]').click();
@@ -104,13 +113,30 @@ try {
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
     await ready(page);
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+    assert.deepEqual(analytics, []);
+    const otherTab = await prepare({}, page.context());
+    await ready(otherTab);
+    await page.evaluate(() => history.replaceState(history.state, '', '/?synthetic=private#test'));
     await page.locator('[data-overlay-trigger="settingsOverlay"]').click();
+    const pageView = page.waitForRequest(request => request.url().includes('goatcounter.com/count'));
+    const otherView = otherTab.waitForRequest(request => request.url().includes('goatcounter.com/count'));
     await page.locator('#cookie-consent-checkbox').check();
-    await page.waitForFunction(() => typeof window.goatcounter?.count === 'function');
-    assert.ok(external.includes('gc.zgo.at'));
+    await Promise.all([pageView, otherView]);
+    await close(page,'settingsOverlay');
+    const eventRequest = page.waitForRequest(request => new URL(request.url()).searchParams.get('e') === 'true');
+    await nextPrompt(page);
+    await eventRequest;
+    await page.locator('[data-overlay-trigger="settingsOverlay"]').click();
+    await otherTab.locator('[data-overlay-trigger="settingsOverlay"]').click();
     await page.locator('#cookie-consent-checkbox').uncheck();
     assert.equal(await page.evaluate(() => localStorage.getItem('cookieConsent')),'false');
+    await otherTab.waitForFunction(() => !document.querySelector('#cookie-consent-checkbox').checked);
+    await close(otherTab,'settingsOverlay');
+    await nextPrompt(otherTab);
+    await otherTab.close();
     await close(page,'settingsOverlay');
+    await nextPrompt(page);
+    assert.deepEqual(analytics, ['/', '/', '/event/prompt-delivered']);
     await page.locator('[data-overlay-trigger="settingsOverlay"]').click();
     page.on('dialog',dialog=>dialog.accept());
     await page.locator('#delete-data-btn').click();
