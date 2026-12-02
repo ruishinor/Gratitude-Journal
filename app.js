@@ -188,7 +188,7 @@ function init() {
     updateReflectionCount();
     syncAnalyticsState();
     checkCookieConsent();
-    setupFormSecurity();
+    setupSubmissions();
     storage.remove("adminToken");
     dom.year.textContent = String(new Date().getFullYear());
     getRandomPrompt(restoreOverlayState);
@@ -201,6 +201,7 @@ function bindEvents() {
     dom.startNewReflection.addEventListener("click", () => {
         if (!window.confirm("Discard this unfinished reflection and write about the current prompt?")) return;
         dom.reflectionText.value = "";
+        document.getElementById("reflection-status").textContent = "";
         syncPromptState();
         updateReflectionCount();
         dom.reflectionText.focus();
@@ -698,28 +699,82 @@ function showCrashUI(errorText) {
     document.body.prepend(banner);
 }
 
-function setupFormSecurity() {
-    document.querySelectorAll("form").forEach((form) => {
-        form.addEventListener("submit", (event) => {
-            const textareas = form.querySelectorAll("textarea");
-            let hasPII = false;
-            
-            textareas.forEach((textarea) => {
-                const value = textarea.value;
-                const emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
-                const phonePattern = /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/;
+function setupSubmissions() {
+    for (const kind of ["reflection", "feedback"]) {
+        const form = document.getElementById(`${kind}-form`);
+        const status = document.getElementById(`${kind}-status`);
+        const text = form.querySelector("textarea");
+        const submit = form.querySelector('[type="submit"]');
+        const selects = [...form.querySelectorAll("select")];
+        const isReflection = kind === "reflection";
+        let sending = false;
 
-                if (emailPattern.test(value) || phonePattern.test(value)) {
-                    hasPII = true;
-                }
-            });
+        form.addEventListener("input", () => {
+            if (!sending) status.textContent = "";
+        });
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (sending) return;
 
-            if (hasPII) {
-                const proceed = window.confirm("This may contain an email address or phone number. Remove personal details before sharing. Submit anyway?");
-                if (!proceed) {
-                    event.preventDefault();
+            const value = text.value.trim();
+            if (value.length === 0 && selects.every(select => select.value === "")) {
+                status.textContent = isReflection ? "Write a reflection before sending." : "Choose an answer or write a comment before sending.";
+                (selects[0] ?? text).focus();
+                return;
+            }
+            if (text.value.length > text.maxLength) {
+                status.textContent = `Please keep your message to ${text.maxLength} characters or fewer.`;
+                text.focus();
+                return;
+            }
+            if (isReflection && !dom.hiddenPromptInput.value) {
+                status.textContent = "Close and reopen the reflection to select a prompt.";
+                return;
+            }
+            const emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+            const phonePattern = /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/;
+            if ((emailPattern.test(value) || phonePattern.test(value)) &&
+                !window.confirm("This may contain an email address or phone number. Send it anyway?")) {
+                text.focus();
+                return;
+            }
+
+            const body = new FormData(form);
+            sending = true;
+            submit.setAttribute("aria-disabled", "true");
+            text.readOnly = true;
+            for (const select of selects) select.disabled = true;
+            if (isReflection) dom.startNewReflection.disabled = true;
+            status.textContent = "Sending…";
+
+            try {
+                const response = await fetch(form.action, {
+                    method: "POST",
+                    headers: { Accept: "application/json" },
+                    body,
+                    credentials: "omit",
+                    referrerPolicy: "no-referrer",
+                    redirect: "error",
+                    signal: AbortSignal.timeout(15000)
+                });
+                if (!response.ok || (await response.json())?.ok !== true) {
+                    throw new Error("Submission was not acknowledged");
                 }
+                form.reset();
+                if (isReflection) {
+                    syncPromptState();
+                    updateReflectionCount();
+                }
+                status.textContent = isReflection ? "Your reflection was sent for review." : "Your feedback was sent. Thank you.";
+            } catch {
+                status.textContent = "We couldn’t confirm it was sent. Your writing is still here. If you try again, it may be sent twice.";
+            } finally {
+                sending = false;
+                submit.removeAttribute("aria-disabled");
+                text.readOnly = false;
+                for (const select of selects) select.disabled = false;
+                if (isReflection) dom.startNewReflection.disabled = false;
             }
         });
-    });
+    }
 }
