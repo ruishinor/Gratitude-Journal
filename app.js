@@ -339,18 +339,19 @@ function choosePromptIndex() {
 function getRandomPrompt() {
     const nextIndex = choosePromptIndex();
     lastPromptIndex = nextIndex;
-    currentPromptText = prompts[nextIndex];
+    const nextPromptText = prompts[nextIndex];
 
     window.clearTimeout(promptChangeTimer);
     dom.promptDisplay.classList.add("is-fading");
     dom.newPromptButton.disabled = true;
+    dom.reflectButton.disabled = true;
 
     promptChangeTimer = window.setTimeout(() => {
+        currentPromptText = nextPromptText;
         dom.promptDisplay.textContent = currentPromptText;
         dom.promptDisplay.classList.remove("is-fading");
         dom.reflectButton.disabled = false;
         dom.newPromptButton.disabled = false;
-        syncPromptState();
         incrementPromptCount();
     }, 180);
 }
@@ -375,7 +376,7 @@ function openOverlay(id, options = {}) {
         closeAllOverlays({ restoreFocus: false, pushState: false });
     }
 
-    if (id === "reflectOverlay") {
+    if (id === "reflectOverlay" && !dom.reflectionText.value.trim()) {
         syncPromptState();
     }
 
@@ -413,6 +414,7 @@ function closeAllOverlays(options = {}) {
     if (restoreFocus && previousFocus) {
         previousFocus.focus();
     }
+    if (storage.get("cookieConsent", null) === null) checkCookieConsent();
 }
 
 window.addEventListener("popstate", (event) => {
@@ -570,19 +572,13 @@ function checkCookieConsent() {
     if (!dom.cookieBanner) {
         return;
     }
-    const consentStored = window.localStorage.getItem("cookieConsent");
+    const consentStored = storage.get("cookieConsent", null);
     if (consentStored === null) {
         dom.cookieBanner.hidden = false;
-        setTimeout(() => {
-            dom.cookieBanner.classList.add("is-visible");
-        }, 10);
+        dom.cookieBanner.classList.add("is-visible");
     } else {
         dom.cookieBanner.classList.remove("is-visible");
-        setTimeout(() => {
-            if (!dom.cookieBanner.classList.contains("is-visible")) {
-                dom.cookieBanner.hidden = true;
-            }
-        }, 300);
+        dom.cookieBanner.hidden = true;
     }
 }
 
@@ -612,7 +608,7 @@ function exportUserData() {
     const data = {
         exportedAt: new Date().toISOString(),
         application: "The Gratitude Journal",
-        theme: storage.get("theme", "light"),
+        theme: document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
         promptsViewed: Number.parseInt(storage.get("promptsViewed", "0"), 10) || 0,
         cookieConsent: storage.get("cookieConsent", "false") === "true"
     };
