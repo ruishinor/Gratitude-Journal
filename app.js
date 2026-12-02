@@ -757,7 +757,9 @@ function setupSubmissions() {
                     redirect: "error",
                     signal: AbortSignal.timeout(15000)
                 });
-                if (!response.ok || (await response.json())?.ok !== true) {
+                const result = response.ok ? await response.json() : null;
+                const acknowledged = result?.ok === true || typeof result?.next === "string";
+                if (!acknowledged || result.error || result.errors) {
                     throw new Error("Submission was not acknowledged");
                 }
                 form.reset();

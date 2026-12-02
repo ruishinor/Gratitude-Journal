@@ -174,7 +174,7 @@ try {
     const pending = new Promise(resolve => { acknowledge = resolve; });
     respondToSubmission = async route => {
         await pending;
-        await route.fulfill({json: {ok: true}});
+        await route.fulfill({json: {next: 'https://formspree.io/thanks'}});
     };
     await sendReflection.click();
     assert.equal(await reflectionStatus.textContent(), 'Sending…');
