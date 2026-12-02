@@ -137,13 +137,37 @@ try {
     await close(page,'settingsOverlay');
     await nextPrompt(page);
     assert.deepEqual(analytics, ['/', '/', '/event/prompt-delivered']);
+    await page.locator('#reflect-button').click();
+    await page.locator('#reflection-text').fill(draft);
+    await close(page, 'reflectOverlay');
     await page.locator('[data-overlay-trigger="settingsOverlay"]').click();
-    page.on('dialog',dialog=>dialog.accept());
+    const downloadReady = page.waitForEvent('download');
+    await page.locator('#export-data-btn').click();
+    const download = await downloadReady;
+    const stream = await download.createReadStream();
+    const data = JSON.parse(await stream.toArray().then(chunks => Buffer.concat(chunks)));
+    assert.equal(download.suggestedFilename(), 'gratitude-journal-data.json');
+    assert.deepEqual(Object.keys(data), ['exportedAt', 'application', 'theme', 'promptsViewed', 'cookieConsent']);
+    assert.equal(data.theme, 'dark');
+    assert.equal(data.cookieConsent, false);
+    assert.equal(data.promptsViewed, Number((await page.locator('#prompt-count').textContent()).replaceAll(',', '')));
+    page.once('dialog',dialog=>dialog.accept());
     await page.locator('#delete-data-btn').click();
+    assert.equal(await page.locator('#local-data-status').textContent(), 'Saved settings and prompt count cleared.');
     await page.locator('#cookie-banner').waitFor({state:'visible'});
+    assert.equal(await page.locator('#prompt-count').textContent(), '0');
     assert.equal(await page.evaluate(()=>localStorage.getItem('unrelated')),'preserve');
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('seeded')),'true');
     assert.equal(await page.evaluate(()=>localStorage.getItem('theme')),null);
+    await close(page, 'settingsOverlay');
+    await page.locator('#reflect-button').click();
+    assert.equal(await page.locator('#reflection-text').inputValue(), draft);
+    await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', {message: 'synthetic internal detail'})));
+    const recovery = page.locator('#reflectOverlay #crash-banner');
+    assert.match(await recovery.textContent(), /Copy any unfinished writing/);
+    assert.doesNotMatch(await recovery.textContent(), /synthetic internal detail/);
+    await recovery.getByRole('button', {name: 'Reload Page'}).focus();
+    assert.equal(await recovery.evaluate(element => element.contains(document.activeElement)), true);
     assert.equal((await page.request.get(origin+'/Archive/index.html')).status(),404);
     assert.equal((await page.request.get(origin+'/package.json')).status(),404);
     await page.close();
@@ -163,6 +187,41 @@ try {
     await nextPrompt(blocked);
     assert.equal(await blocked.locator('#cookie-banner').isVisible(),false);
     await blocked.close();
+
+    const partial = await prepare();
+    await partial.addInitScript(() => {
+        localStorage.setItem('cookieConsent', 'true');
+        localStorage.setItem('theme', 'dark');
+        localStorage.setItem('promptsViewed', '-50');
+        const set = Storage.prototype.setItem;
+        const remove = Storage.prototype.removeItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key === 'cookieConsent') throw new DOMException('Blocked', 'SecurityError');
+            return set.call(this, key, value);
+        };
+        Storage.prototype.removeItem = function (key) {
+            if (key === 'theme' || key === 'cookieConsent') throw new DOMException('Blocked', 'SecurityError');
+            return remove.call(this, key);
+        };
+    });
+    const analyticsBeforePartial = analytics.length;
+    await ready(partial);
+    assert.equal(await partial.locator('#prompt-count').textContent(), '1');
+    assert.equal(await partial.locator('html').getAttribute('data-theme'), 'dark');
+    await partial.locator('.top-nav [data-overlay-trigger="settingsOverlay"]').click();
+    assert.equal(await partial.locator('#cookie-consent-checkbox').isChecked(), false);
+    assert.match(await partial.locator('#analytics-status').textContent(), /couldn’t save/);
+    partial.once('dialog', dialog => dialog.accept());
+    await partial.locator('#delete-data-btn').click();
+    assert.match(await partial.locator('#local-data-status').textContent(), /may still be saved/);
+    assert.equal(await partial.locator('html').getAttribute('data-theme'), null);
+    assert.equal(await partial.locator('#prompt-count').textContent(), '0');
+    assert.equal(await partial.evaluate(() => localStorage.getItem('theme')), 'dark');
+    await close(partial, 'settingsOverlay');
+    await nextPrompt(partial);
+    assert.equal(analytics.length, analyticsBeforePartial);
+    await partial.close();
+
     assert.equal(submissions.length, 0, 'Opening and editing forms must not send data');
 
     const compact = await prepare({viewport: {width: 320, height: 568}, hasTouch: true, isMobile: true, reducedMotion: 'reduce'});
