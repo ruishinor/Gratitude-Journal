@@ -4,10 +4,12 @@
   "description": "Production-hardened static site for The Gratitude Journal",
   "main": "app.js",
   "scripts": {
-    "test": "npm run verify",
+    "test": "node --test tests/*.test.mjs && npm run test:browser",
     "verify": "node verify-site.mjs http://127.0.0.1:4173/",
     "audit": "npm audit --omit=dev",
-    "preview": "node preview-server.mjs"
+    "preview": "node preview-server.mjs",
+    "build": "node scripts/build.mjs",
+    "test:browser": "node scripts/run-browser-tests.mjs"
   },
   "keywords": [],
   "author": "",
@@ -16,5 +18,5 @@
   "devDependencies": {
     "playwright": "^1.59.1"
   },
-  "private": "true"
+  "private": true
 }
