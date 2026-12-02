@@ -34,7 +34,19 @@
         </button>
     </nav>
 
-    <main id="main-content" class="site-shell">
+    <div id="cookie-banner" class="cookie-banner" role="region" aria-label="Optional analytics" hidden>
+        <div class="cookie-banner-content">
+            <p>
+                Allow optional site statistics? You can change your choice in <button type="button" class="btn-subtle cookie-settings-link" id="cookie-settings-trigger">Settings</button>.
+            </p>
+            <div class="cookie-banner-buttons">
+                <button type="button" class="btn btn-subtle btn-cookie-decline" id="cookie-decline-btn">No thanks</button>
+                <button type="button" class="btn btn-cookie-accept" id="cookie-accept-btn">Allow analytics</button>
+            </div>
+        </div>
+    </div>
+
+    <main id="main-content" class="site-shell" tabindex="-1">
         <noscript>
             <p class="noscript-notice">
                 This space uses JavaScript to rotate prompts and open the reflection panels.
@@ -61,8 +73,6 @@
         </section>
     </main>
 
-    <!-- About Overlay removed and consolidated into Settings & Privacy -->
-
     <div
         id="reflectOverlay"
         class="overlay"
@@ -73,11 +83,11 @@
     >
         <div class="overlay-content">
             <button type="button" class="btn-subtle overlay-close-btn" data-close-overlay>Close</button>
-            <p class="overlay-label" id="reflect-title">Reflection</p>
+            <h2 class="overlay-label" id="reflect-title">Reflection</h2>
             <p id="locked-prompt" class="locked-prompt"></p>
             <button type="button" class="btn-subtle" id="start-new-reflection" hidden>Start a new reflection</button>
             <p class="privacy-note" id="reflection-help">
-                Writing stays on this page until you submit. Submitting sends your reflection and prompt to Formspree for review and possible publication. Do not include identifying or sensitive details.
+                Your draft stays on this page. If you send it, Formspree receives your note and prompt for review and possible publication. Leave out names and private details.
             </p>
 
             <form
@@ -106,7 +116,7 @@
                     required
                 ></textarea>
                 <div class="form-meta">
-                    <span id="reflection-count" aria-live="polite">0 / 2000</span>
+                    <span id="reflection-count">0 / 2000</span>
                 </div>
                 <button type="submit" class="btn">Submit Reflection</button>
                 <p class="form-status" id="reflection-status" role="status"></p>
@@ -291,7 +301,7 @@
                     <button type="button" class="btn btn-danger" id="delete-data-btn">Clear local settings</button>
                 </div>
                 <p class="privacy-note">
-                    The browser saves preferences and a prompt count when storage is available. Unsubmitted writing is not saved after leaving the page. These controls do not delete submissions or analytics held by other services.
+                    The browser saves preferences and a prompt count when storage is available. Drafts can be lost when you reload or leave. These controls do not delete submissions or analytics held by other services.
                 </p>
                 <div class="delete-request-container">
                     <h4>Request deletion of shared notes:</h4>
@@ -307,7 +317,7 @@
                 <div class="faq-accordion">
                     <details class="faq-item">
                         <summary>Where is my journaling data saved?</summary>
-                        <p>Writing remains on the open page until you submit or leave. If you submit, your text and prompt are sent to Formspree for review and possible publication. Browser storage is used for preferences and prompt count.</p>
+                        <p>Writing stays in the open page. Drafts can be lost when you reload or leave. If you submit, your text and prompt are sent to Formspree for review and possible publication. Browser storage is used for preferences and prompt count.</p>
                     </details>
                     <details class="faq-item">
                         <summary>How do I request deletion of a submitted note?</summary>
@@ -376,7 +386,7 @@
             <p id="share-status" class="share-status" aria-live="polite"></p>
         </section>
 
-        <div class="stats-counter" aria-label="Usage statistics">
+        <div class="stats-counter" role="group" aria-label="Usage statistics">
             <span><span id="prompt-count">0</span> prompts opened on this device</span>
             <span class="stats-divider">&middot;</span>
             <span>90 prompts in the collection</span>
@@ -396,16 +406,5 @@
         </div>
     </footer>
 
-    <div id="cookie-banner" class="cookie-banner" role="region" aria-label="Cookie consent banner" hidden>
-        <div class="cookie-banner-content">
-            <p>
-                We offer optional site analytics to understand site traffic. Choose your preference. You can change this anytime in <button type="button" class="btn-subtle cookie-settings-link" id="cookie-settings-trigger">Settings</button>.
-            </p>
-            <div class="cookie-banner-buttons">
-                <button type="button" class="btn btn-subtle btn-cookie-decline" id="cookie-decline-btn">Decline</button>
-                <button type="button" class="btn btn-cookie-accept" id="cookie-accept-btn">Accept Analytics</button>
-            </div>
-        </div>
-    </div>
 </body>
 </html>
