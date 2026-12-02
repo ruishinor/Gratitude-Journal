@@ -149,6 +149,7 @@ let currentPromptText = "";
 let lastPromptIndex = -1;
 let activeOverlay = null;
 let previousFocus = null;
+let historyClosePending = false;
 let promptsViewed = Number.parseInt(storage.get("promptsViewed", "0"), 10) || 0;
 let promptChangeTimer = 0;
 
@@ -170,6 +171,7 @@ function init() {
     dom.year = document.getElementById("year");
     dom.reflectionText = document.getElementById("reflection-text");
     dom.reflectionCount = document.getElementById("reflection-count");
+    dom.startNewReflection = document.getElementById("start-new-reflection");
     dom.galleryList = document.getElementById("gallery-list");
     dom.themeToggle = document.querySelector("[data-theme-toggle]");
     dom.themeIcon = document.getElementById("theme-icon");
@@ -180,7 +182,6 @@ function init() {
     dom.cookieSettingsTrigger = document.getElementById("cookie-settings-trigger");
 
     bindEvents();
-    restoreOverlayState();
     renderGallery();
     initTheme();
     updatePromptCount();
@@ -190,13 +191,20 @@ function init() {
     setupFormSecurity();
     storage.remove("adminToken");
     dom.year.textContent = String(new Date().getFullYear());
-    getRandomPrompt();
+    getRandomPrompt(restoreOverlayState);
 }
 
 function bindEvents() {
     dom.newPromptButton.addEventListener("click", getRandomPrompt);
     dom.themeToggle.addEventListener("click", toggleTheme);
     dom.reflectionText.addEventListener("input", updateReflectionCount);
+    dom.startNewReflection.addEventListener("click", () => {
+        if (!window.confirm("Discard this unfinished reflection and write about the current prompt?")) return;
+        dom.reflectionText.value = "";
+        syncPromptState();
+        updateReflectionCount();
+        dom.reflectionText.focus();
+    });
 
     document.querySelectorAll("[data-overlay-trigger]").forEach((button) => {
         button.addEventListener("click", () => openOverlay(button.dataset.overlayTrigger));
@@ -249,7 +257,7 @@ function bindEvents() {
                 dom.cookieBanner.hidden = true;
                 dom.cookieBanner.classList.remove("is-visible");
             }
-            openOverlay("settingsOverlay");
+            openOverlay("settingsOverlay", { opener: dom.cookieSettingsTrigger });
         });
     }
 
@@ -291,7 +299,10 @@ function trapFocus(event) {
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
 
-    if (event.shiftKey && document.activeElement === first) {
+    if (!activeOverlay.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -303,7 +314,7 @@ function trapFocus(event) {
 function getFocusableElements(container) {
     return Array.from(
         container.querySelectorAll(
-            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
         )
     ).filter((element) => {
         if (element.hasAttribute("hidden")) {
@@ -318,7 +329,7 @@ function getFocusableElements(container) {
             return false;
         }
 
-        return element.tabIndex !== -1;
+        return element.tabIndex >= 0 && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
     });
 }
 
@@ -336,7 +347,7 @@ function choosePromptIndex() {
     return nextIndex;
 }
 
-function getRandomPrompt() {
+function getRandomPrompt(onReady) {
     const nextIndex = choosePromptIndex();
     lastPromptIndex = nextIndex;
     const nextPromptText = prompts[nextIndex];
@@ -353,6 +364,8 @@ function getRandomPrompt() {
         dom.reflectButton.disabled = false;
         dom.newPromptButton.disabled = false;
         incrementPromptCount();
+        updateReflectionCount();
+        if (typeof onReady === "function") onReady();
     }, 180);
 }
 
@@ -361,74 +374,71 @@ function syncPromptState() {
     dom.hiddenPromptInput.value = currentPromptText;
 }
 
+function setBackgroundInert(inert) {
+    document.querySelectorAll("body > .skip-link, body > .top-nav, body > .site-shell, body > .site-footer, body > #cookie-banner")
+        .forEach(element => { element.inert = inert; });
+}
+
 function openOverlay(id, options = {}) {
-    const { pushState = true } = options;
+    const { pushState = true, opener = document.activeElement } = options;
     const overlay = document.getElementById(id);
-    if (!overlay) {
-        return;
+    if (historyClosePending || !overlay?.classList.contains("overlay") || activeOverlay === overlay) return;
+    if (id === "reflectOverlay" && !currentPromptText) return;
+
+    const switching = Boolean(activeOverlay);
+    if (switching) activeOverlay.hidden = true;
+    else previousFocus = opener instanceof HTMLElement ? opener : null;
+    if (id === "reflectOverlay") {
+        if (!dom.reflectionText.value.trim()) syncPromptState();
+        updateReflectionCount();
     }
 
-    if (id === "reflectOverlay" && !currentPromptText) {
-        return;
-    }
-
-    if (activeOverlay && activeOverlay !== overlay) {
-        closeAllOverlays({ restoreFocus: false, pushState: false });
-    }
-
-    if (id === "reflectOverlay" && !dom.reflectionText.value.trim()) {
-        syncPromptState();
-    }
-
-    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     activeOverlay = overlay;
     overlay.hidden = false;
     document.body.classList.add("overlay-open");
     dom.siteShell.classList.add("blurred");
+    setBackgroundInert(true);
 
     if (pushState) {
-        history.pushState({ overlay: id }, "");
+        if (switching) history.replaceState({ overlay: id }, "");
+        else history.pushState({ overlay: id }, "");
     }
-
-    const focusable = getFocusableElements(overlay);
-    if (focusable.length > 0) {
-        focusable[0].focus();
-    }
+    getFocusableElements(overlay)[0]?.focus();
 }
 
 function closeAllOverlays(options = {}) {
-    const { restoreFocus = true } = options;
-
-    document.querySelectorAll(".overlay").forEach((overlay) => {
-        overlay.hidden = true;
-    });
-
-    if (activeOverlay && history.state?.overlay === activeOverlay.id) {
-        history.replaceState(null, "");
+    const { updateHistory = true } = options;
+    if (!activeOverlay) return;
+    const id = activeOverlay.id;
+    if (updateHistory && history.state?.overlay === id && history.length > 1) {
+        if (!historyClosePending) {
+            historyClosePending = true;
+            history.back();
+        }
+        return;
     }
-
+    if (updateHistory && history.state?.overlay === id) history.replaceState(null, "");
+    activeOverlay.hidden = true;
     activeOverlay = null;
     document.body.classList.remove("overlay-open");
     dom.siteShell.classList.remove("blurred");
-
-    if (restoreFocus && previousFocus) {
-        previousFocus.focus();
-    }
+    setBackgroundInert(false);
     if (storage.get("cookieConsent", null) === null) checkCookieConsent();
+    const fallback = document.querySelector('[data-overlay-trigger="' + id + '"]');
+    const target = previousFocus?.isConnected && previousFocus.getClientRects().length > 0 && previousFocus !== document.body
+        ? previousFocus : fallback;
+    previousFocus = null;
+    target?.focus();
 }
 
 window.addEventListener("popstate", (event) => {
-    if (event.state?.overlay) {
-        openOverlay(event.state.overlay, { pushState: false });
-    } else if (activeOverlay) {
-        closeAllOverlays({ restoreFocus: false, pushState: false });
-    }
+    historyClosePending = false;
+    if (event.state?.overlay) openOverlay(event.state.overlay, { pushState: false });
+    else closeAllOverlays({ updateHistory: false });
 });
 
 function restoreOverlayState() {
-    if (history.state?.overlay) {
-        openOverlay(history.state.overlay, { pushState: false });
-    }
+    if (history.state?.overlay) openOverlay(history.state.overlay, { pushState: false });
 }
 
 function renderGallery() {
@@ -481,12 +491,8 @@ function socialShare(platform) {
         return;
     }
 
-    const newWindow = window.open(targetUrl, "_blank", "noopener,noreferrer");
-    if (!newWindow) {
-        updateShareStatus("Sharing was blocked by the browser. You can use Copy Link instead.");
-    } else {
-        updateShareStatus("");
-    }
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
+    updateShareStatus("If sharing did not open, use Copy Link instead.");
 }
 
 async function copyLink(pageUrl) {
@@ -524,6 +530,9 @@ function updatePromptCount() {
 function updateReflectionCount() {
     const currentLength = dom.reflectionText.value.length;
     dom.reflectionCount.textContent = `${currentLength} / 2000`;
+    const earlierDraft = Boolean(dom.reflectionText.value.trim()) && dom.hiddenPromptInput.value !== currentPromptText;
+    dom.reflectButton.textContent = earlierDraft ? "Resume reflection" : "Reflect on this";
+    dom.startNewReflection.hidden = !earlierDraft;
 }
 
 function initTheme() {
@@ -706,7 +715,7 @@ function setupFormSecurity() {
             });
 
             if (hasPII) {
-                const proceed = window.confirm("Warning: Your submission appears to contain personal contact details (email or phone number). To protect your privacy and comply with GDPR guidelines, please do not share personal details. Do you want to submit anyway?");
+                const proceed = window.confirm("This may contain an email address or phone number. Remove personal details before sharing. Submit anyway?");
                 if (!proceed) {
                     event.preventDefault();
                 }
