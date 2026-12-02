@@ -1,0 +1,2 @@
+# Checkpoint
+Baseline 27c425a75a45754b519105c39383f0c98c1d1e96. Refactor candidate: governance, publication isolation, credential/reset/privacy, prompt/consent, verification. Actual candidate head and CI must be recorded in PR. Acceptance: allowlisted output, no admin credentials, scoped reset, locked draft, blocked-storage startup, synthetic regression. Remaining: owner credential and provider qualification, historical rights, mobile/accessibility and navigation/sharing, branch protection. No Vercel deployment.

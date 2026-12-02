@@ -1,0 +1,2 @@
+# Architecture
+Root index.html, styles.css and app.js remain canonical. Build publishes only these and _headers into dist. Preview serves only runtime URLs. Browser settings use theme, promptsViewed and cookieConsent. adminToken is retired. Drafts are page-memory only. Explicit submissions use existing Formspree endpoints. Analytics is optional; external fonts and provider handling need qualification. Historical folders are not publication inputs. Removal from the current tree does not remove Git history or revoke credentials.

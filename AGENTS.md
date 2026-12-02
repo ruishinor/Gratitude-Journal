@@ -1,0 +1,2 @@
+# Engineering instructions
+Read [scope](docs/scope.md), [architecture](docs/architecture.md), [checkpoint](docs/10-roadmap/checkpoint.md) and [engineering workflows](agents/README.md). Reconcile live refs, PRs and checks. Preserve prompts, visual identity and user data. Use bounded branches, meaningful regression checks and synthetic records. Never commit credentials or private submissions. Do not bypass checks or deploy during the hold. Distinguish observations, inference and unknowns.
