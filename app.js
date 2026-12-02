@@ -131,9 +131,14 @@ const storage = {
         catch { return fallback; }
     },
     set(key, value) {
-        sessionValues.set(key, value);
-        try { window.localStorage.setItem(key, value); return true; }
-        catch { return false; }
+        try {
+            window.localStorage.setItem(key, value);
+            sessionValues.delete(key);
+            return true;
+        } catch {
+            sessionValues.set(key, value);
+            return false;
+        }
     },
     remove(key) {
         sessionValues.delete(key);
@@ -152,6 +157,8 @@ let previousFocus = null;
 let historyClosePending = false;
 let promptsViewed = Number.parseInt(storage.get("promptsViewed", "0"), 10) || 0;
 let promptChangeTimer = 0;
+let analyticsRequests = null;
+let analyticsPageCounted = false;
 
 const dom = {};
 
@@ -186,6 +193,10 @@ function init() {
     initTheme();
     updatePromptCount();
     updateReflectionCount();
+    if (storage.get("cookieConsent", "false") === "true" && !storage.set("cookieConsent", "true")) {
+        sessionValues.set("cookieConsent", "false");
+        document.getElementById("analytics-status").textContent = "Analytics is off because your browser couldn’t save the setting.";
+    }
     syncAnalyticsState();
     checkCookieConsent();
     setupSubmissions();
@@ -228,29 +239,15 @@ function bindEvents() {
     });
 
     const checkbox = document.getElementById("cookie-consent-checkbox");
-    if (checkbox) {
-        checkbox.addEventListener("change", (e) => {
-            storage.set("cookieConsent", String(e.target.checked));
+    checkbox.addEventListener("change", () => setAnalyticsConsent(checkbox.checked));
+    dom.cookieAcceptBtn.addEventListener("click", () => setAnalyticsConsent(true));
+    dom.cookieDeclineBtn.addEventListener("click", () => setAnalyticsConsent(false));
+    window.addEventListener("storage", (event) => {
+        if (event.key === "cookieConsent" || event.key === null) {
             syncAnalyticsState();
             checkCookieConsent();
-        });
-    }
-
-    if (dom.cookieAcceptBtn) {
-        dom.cookieAcceptBtn.addEventListener("click", () => {
-            storage.set("cookieConsent", "true");
-            syncAnalyticsState();
-            checkCookieConsent();
-        });
-    }
-
-    if (dom.cookieDeclineBtn) {
-        dom.cookieDeclineBtn.addEventListener("click", () => {
-            storage.set("cookieConsent", "false");
-            syncAnalyticsState();
-            checkCookieConsent();
-        });
-    }
+        }
+    });
 
     if (dom.cookieSettingsTrigger) {
         dom.cookieSettingsTrigger.addEventListener("click", () => {
@@ -514,14 +511,7 @@ function incrementPromptCount() {
     storage.set("promptsViewed", String(promptsViewed));
     updatePromptCount();
 
-    const consent = storage.get("cookieConsent", "false") === "true";
-    if (consent && window.goatcounter && typeof window.goatcounter.count === "function") {
-        window.goatcounter.count({
-            path: "/event/prompt-delivered",
-            title: "Prompt Delivered",
-            event: true
-        });
-    }
+    countAnalytics("/event/prompt-delivered", "Prompt Delivered", true);
 }
 
 function updatePromptCount() {
@@ -564,18 +554,45 @@ function applyTheme(theme) {
     }
 }
 
+function setAnalyticsConsent(enabled) {
+    const saved = storage.set("cookieConsent", String(enabled));
+    if (!saved && !enabled) {
+        // Removal can still work when writes are blocked or storage is full.
+        storage.remove("cookieConsent");
+        sessionValues.set("cookieConsent", "false");
+    }
+    document.getElementById("analytics-status").textContent = saved ? "" :
+        "Your choice applies on this page. Your browser couldn’t save the setting.";
+    syncAnalyticsState();
+    checkCookieConsent();
+}
+
 function syncAnalyticsState() {
     const consent = storage.get("cookieConsent", "false") === "true";
-    const checkbox = document.getElementById("cookie-consent-checkbox");
-    if (checkbox) {
-        checkbox.checked = consent;
+    document.getElementById("cookie-consent-checkbox").checked = consent;
+    if (!consent) {
+        analyticsRequests?.abort();
+        analyticsRequests = null;
+        return;
     }
+    analyticsRequests ??= new AbortController();
+    if (!analyticsPageCounted) {
+        analyticsPageCounted = true;
+        countAnalytics("/", "The Gratitude Journal", false);
+    }
+}
 
-    if (consent) {
-        loadGoatCounter();
-    } else {
-        removeGoatCounter();
-    }
+function countAnalytics(path, title, event) {
+    if (!analyticsRequests || storage.get("cookieConsent", "false") !== "true") return;
+    const url = new URL("https://ruishinor.goatcounter.com/count");
+    url.search = new URLSearchParams({ p: path, t: title, e: String(event) });
+    void fetch(url, {
+        mode: "no-cors",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+        signal: analyticsRequests.signal
+    }).catch(() => { /* Statistics should never interrupt a visit. */ });
 }
 
 function checkCookieConsent() {
@@ -589,28 +606,6 @@ function checkCookieConsent() {
     } else {
         dom.cookieBanner.classList.remove("is-visible");
         dom.cookieBanner.hidden = true;
-    }
-}
-
-function loadGoatCounter() {
-    if (document.getElementById("goatcounter-script")) {
-        return;
-    }
-    const script = document.createElement("script");
-    script.id = "goatcounter-script";
-    script.async = true;
-    script.src = "https://gc.zgo.at/count.js";
-    script.dataset.goatcounter = "https://ruishinor.goatcounter.com/count";
-    document.head.appendChild(script);
-}
-
-function removeGoatCounter() {
-    const script = document.getElementById("goatcounter-script");
-    if (script) {
-        script.remove();
-    }
-    if (window.goatcounter) {
-        delete window.goatcounter;
     }
 }
 
